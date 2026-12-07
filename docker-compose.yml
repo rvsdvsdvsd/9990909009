@@ -1,0 +1,57 @@
+# ── Gateway — Docker Compose (سرور شخصی / VPS) ────────────────────────────────
+# اجرا:      docker compose up -d --build
+# لاگ‌ها:    docker compose logs -f
+# توقف:      docker compose down
+#
+# تنظیمات از فایل .env کنار همین فایل خوانده می‌شود (.env.example را کپی کنید).
+
+name: gateway
+
+services:
+  gateway:
+    build: .
+    container_name: gateway
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      DATA_DIR: /app/data
+      # دامنه‌ی عمومی شما (A رکورد → IP سرور)؛ برای ساخت درست لینک‌ها/ساب‌ها حتماً ست کنید
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      SECRET_KEY: ${SECRET_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_IDS: ${TELEGRAM_ADMIN_IDS:-}
+    volumes:
+      # ذخیره‌ی دائمی وضعیت (کانفیگ‌ها، آمار، رمز ادمین) روی دیسک سرور
+      - ./data:/app/data
+    networks:
+      - web
+    # پورت فقط روی localhost سرور باز می‌شود؛ دسترسی عمومی از طریق Caddy (TLS خودکار)
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: gateway-caddy
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - web
+
+networks:
+  web:
+
+volumes:
+  caddy_data:
+  caddy_config:
